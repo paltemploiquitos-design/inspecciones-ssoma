@@ -409,7 +409,7 @@ return '<div class="card" style="border-left-color:'+c+'"><div class="row" style
 '<div class="mu">'+esc(o["Área / Lugar"])+' · '+esc(o["Empresa"]||"")+' · Inspección '+esc(o["Fecha inspección"])+' · Límite '+esc(o["Fecha límite"]||"—")+' · Resp. área: '+esc(o["Responsable Área"]||o["Email Responsable"]||"—")+' · Observador: '+esc(o["Responsable Insp."]||o["Email Inspector"]||"—")+'</div>'+
 '<div class="mu">Su rol: '+(o.roles||[]).map(function(x){return RL[x]}).join(", ")+' · <button type="button" class="btn sm sec" data-pdf="'+t+'">Ver PDF de la inspección</button></div>'+
 '<ol class="mu" style="margin:6px 0 0;padding-left:4px;list-style:none">'+
-li(p1,"1. Levantamiento (responsable del área + SSOMA de la empresa)",esc(o["Fecha ejecutada"])+(o["Levantado por"]?" · "+esc(o["Levantado por"]):"")+(o["SSOMA que asistió"]?" · asistió "+esc(o["SSOMA que asistió"]):"")+(o["Medidas correctivas implementadas"]?" · "+esc(o["Medidas correctivas implementadas"]):"")+(o["Evidencias levantamiento"]?' · <a href="'+esc(o["Evidencias levantamiento"])+'" target="_blank" rel="noopener">evidencias</a>':""))+
+li(p1,"1. Levantamiento (responsable del área + SSOMA de la empresa)",esc(o["Fecha ejecutada"])+(o["Levantado por"]?" · "+esc(o["Levantado por"]):"")+(o["SSOMA que asistió"]?" · asistió "+esc(o["SSOMA que asistió"]):"")+(o["Medidas correctivas implementadas"]?" · "+esc(o["Medidas correctivas implementadas"]):"")+(o["Evidencias levantamiento"]?' · <a href="#" data-ev="'+t+'">evidencias</a>':""))+
 li(p2,"2. Validación de quien hizo la observación","eficaz · "+esc(o["Fecha eficacia"])+(o["Validado por (observador)"]?" · "+esc(o["Validado por (observador)"]):""))+
 li(p3,"3. Validación SSOMA Cosapi",o["Validación SSOMA Cosapi"]?"conforme · "+esc(o["Fecha validación Cosapi"])+" · "+esc(o["Validado por (Cosapi)"]):"")+'</ol>'+
 (e==="No eficaz"&&o["Plan de acción (si No)"]?'<div class="mu" style="color:#8E24AA"><b>Devuelta:</b> '+esc(o["Plan de acción (si No)"])+'</div>':'')+pen+
@@ -438,12 +438,28 @@ var m0=box?box.textContent:"";if(box)box.textContent="Cargando PDF…";
 google.script.run.withSuccessHandler(function(r){var s=atob(r.b64),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);
 var bl=new Blob([u],{type:"application/pdf"}),url=URL.createObjectURL(bl);if(box)box.textContent=m0;
 if(w&&!w.closed)w.location.href=url;else saveBlob(bl,r.n).catch(function(){})}).withFailureHandler(function(e){if(w&&!w.closed)w.close();if(box)box.textContent="No se pudo abrir el PDF: "+e.message}).verPdf(auth,t)}
+// Visor de evidencias dentro de la app (sin cuenta de Google)
+document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("[data-ev]");if(!a)return;e.preventDefault();verEvid(LVA||STK,a.dataset.ev)});
+function verEvid(auth,t){var urls=[],ab=true,w=document.createElement("div");
+w.style.cssText="position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);overflow:auto;padding:16px";
+w.innerHTML='<div style="background:#fff;color:#222;max-width:820px;margin:0 auto;border-radius:8px;padding:16px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>Evidencias · '+esc(t)+'</b><button type="button" class="btn sm sec">Cerrar</button></div><p class="mu">Cargando evidencias…</p><div></div></div>';
+var bx=w.firstChild,ms=bx.children[1],ls=bx.children[2];
+var fin=function(){if(!ab)return;ab=false;urls.forEach(function(u){URL.revokeObjectURL(u)});document.removeEventListener("keydown",tec);w.remove()},tec=function(e){if(e.key==="Escape")fin()};
+bx.querySelector("button").onclick=fin;w.onclick=function(e){if(e.target===w)fin()};document.addEventListener("keydown",tec);document.body.appendChild(w);
+var pedir=function(id){return new Promise(function(ok,ko){google.script.run.withSuccessHandler(ok).withFailureHandler(ko).verEvidencias(auth,t,id||"")})};
+var aUrl=function(r){var s=atob(r.b64),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);var x=URL.createObjectURL(new Blob([u],{type:r.t}));urls.push(x);return x};
+pedir().then(function(L){if(!ab)return;if(!L.length){ms.textContent="No hay archivos de evidencia.";return}
+var k=0,sig=function(){if(!ab)return;if(k>=L.length){ms.textContent=L.length+" archivo(s)";return}
+var f=L[k++];ms.textContent="Cargando "+k+" de "+L.length+"…";var d=document.createElement("div");d.style.cssText="margin:0 0 16px";var p=document.createElement("div");p.className="mu";p.textContent=f.n;d.appendChild(p);ls.appendChild(d);
+return pedir(f.id).then(function(r){if(!ab)return;var x=aUrl(r);if(/^image\/(jpeg|png|webp|gif|bmp)$/.test(r.t)){var m=document.createElement("img");m.src=x;m.alt=f.n;m.style.cssText="max-width:100%;height:auto;display:block;border-radius:6px";d.appendChild(m)}
+else{var a=document.createElement("a");a.href=x;a.download=r.n;a.textContent="Descargar archivo";d.appendChild(a)}}).catch(function(er){p.textContent=f.n+" — no se pudo cargar: "+er.message}).then(sig)};
+return sig()}).catch(function(er){if(ab)ms.textContent="No se pudieron abrir las evidencias: "+er.message})}
 function lvLoad(){$("lvMsg").textContent="Cargando…";google.script.run.withSuccessHandler(lvDraw).withFailureHandler(function(e){$("lvMsg").textContent=e.message;$("lvBody").innerHTML=""}).verObservacion(LVA)}
 function lvDraw(o){var e=o.estado,c=EC[e]||"#999",ac=segAcc(o);if(LVA.r&&ac&&ac!==LVA.r)ac="";
 var RL={area:"Responsable del área",ssomaEmp:"SSOMA de la empresa",obs:"Observador",cosapi:"SSOMA Cosapi"};
 var nom={lev:"Registrar levantamiento",val:"Verificar eficacia",coz:"Validación final SSOMA Cosapi"};
 var msg=ac?"":(e==="Cerrada"?"Esta observación ya está cerrada.":e==="Levantada"?"Levantamiento registrado. Pendiente de verificación de eficacia por quien hizo la observación.":e==="Por validar Cosapi"?"Eficacia verificada. Pendiente de validación del SSOMA de Cosapi.":"No hay acciones pendientes para usted en esta etapa.");
-var H=(o.historial||[]).map(function(h){return '<li><b>'+esc(h.f)+'</b> · '+esc(h.a)+' · '+esc(h.p)+(h.d?'<br><span class="mu">'+esc(h.d)+'</span>':'')+(h.e?' · <a href="'+esc(h.e)+'" target="_blank" rel="noopener">evidencias</a>':'')+'</li>'}).join("");
+var H=(o.historial||[]).map(function(h){return '<li><b>'+esc(h.f)+'</b> · '+esc(h.a)+' · '+esc(h.p)+(h.d?'<br><span class="mu">'+esc(h.d)+'</span>':'')+(h.e?' · <a href="#" data-ev="'+esc(o.Ticket)+'">evidencias</a>':'')+'</li>'}).join("");
 $("lvT").textContent=(ac?nom[ac]:"Seguimiento")+" · "+o.Ticket;$("lvMsg").textContent=msg;
 $("lvBody").innerHTML='<div class="card" style="border-left-color:'+c+'"><div class="row" style="border:0;padding:0"><b>'+esc(o.Ticket)+' · '+esc(o["ID Inspección"])+'</b><span class="bd" style="background:'+c+'">'+esc(e)+'</span></div>'+
 '<p style="margin:6px 0"><b>Clasificación '+esc(o["Clasificación"])+'</b> · '+esc(o["Descripción"])+'</p>'+
