@@ -44,7 +44,7 @@ textarea{resize:vertical}
 .btn.sm{padding:5px 10px;font-size:14px}
 .btn:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
 .sig{display:grid;gap:4px}
-canvas{width:100%;max-width:320px;height:110px;border:1px dashed var(--ln);border-radius:6px;background:#fff;touch-action:none;display:block}
+canvas{width:100%;max-width:320px;height:110px;border:1px dashed var(--ln);border-radius:6px;background:#fff;touch-action:none;display:block;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 .bar{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
 .mu{color:var(--mu);font-size:14px}
 .ph{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}.th{position:relative}.th img{height:90px;border-radius:4px;display:block}.x{position:absolute;top:2px;right:2px;background:#fff;border:1px solid var(--ln);border-radius:50%;width:26px;height:26px;line-height:1;padding:0;color:#B3392F;font-size:18px;cursor:pointer}
@@ -90,10 +90,11 @@ details.pen{border:1px solid var(--ln);border-radius:6px;background:var(--sf);ma
 <label class="w2">Empresa<select id="empresaSel"><option value="">Seleccionar empresa…</option></select></label>
 <label class="w2" id="otraBox" hidden>Nombre de la empresa<input type="text" id="empresa"></label>
 <div class="full mu" id="ssomaInfo"></div>
-<label class="w2">Responsable de producción / del área<input type="text" id="respArea"></label>
+<label class="w2">Autollenar responsable con<select id="respAreaModo"><option value="ssoma">Jefe SSOMA de la empresa</option><option value="prod">Responsable de producción</option><option value="manual">Escribir otra persona</option></select></label>
+<label class="w2">Responsable del área inspeccionada<input type="text" id="respArea"></label>
 <label class="w2">Cargo del responsable<input type="text" id="respAreaCargo"></label>
-<div>Firma del responsable del área<br><span class="opts"><label><input type="radio" name="firmaModo" value="Presencial">Presencial</label><label><input type="radio" name="firmaModo" value="A distancia">A distancia (por correo)</label></span></div>
-<label class="w2" id="mailBox" hidden>Correo del responsable del área<input type="email" id="respAreaMail"></label>
+<label class="w2" id="mailBox">Correo del responsable (recibe los avisos de levantamiento)<input type="email" id="respAreaMail"></label>
+<div class="w2">Modo de firma del responsable<br><span class="opts"><label><input type="radio" name="firmaModo" value="Presencial">Presencial</label><label><input type="radio" name="firmaModo" value="A distancia">A distancia (por correo)</label></span></div>
 <div class="sig" data-sig="sigArea">Firma del responsable del área</div>
 <label class="full">Objetivo de la inspección<select id="objSel"></select></label>
 <label class="full"><textarea id="objetivo" rows="2" placeholder="Objetivo (elige uno de la lista o escribe otro)"></textarea></label>
@@ -192,9 +193,14 @@ function setF(k,v){M[k]=v||"";var el=$(k);if(el)el.value=v||""}
 function empUI(){var s=$("empresaSel");if(!s)return;var cur=M.empresaSel||"";
 s.innerHTML='<option value="">Seleccionar empresa…</option>'+EMP.map(function(e){return '<option value="'+esc(e.empresa)+'">'+esc(e.empresa)+'</option>'}).join("")+'<option value="__otra">Otra empresa (escribir)</option>';
 s.value=cur;if(s.value!==cur)s.value="";$("otraBox").hidden=cur!="__otra";
-var e=EMP.filter(function(x){return x.empresa==cur})[0];$("ssomaInfo").textContent=e&&e.ssoma?"SSOMA de la empresa (recibirá copia del PDF): "+e.ssoma:""}
+var e=EMP.filter(function(x){return x.empresa==cur})[0];$("ssomaInfo").textContent=e&&e.ssoma?"SSOMA de la empresa (recibirá los avisos): "+e.ssoma:"";$("respAreaModo").value=M.respAreaModo||"ssoma"}
 function empSel(v){M.empresaSel=v;var e=EMP.filter(function(x){return x.empresa==v})[0];
-if(e){setF("empresa",e.empresa);setF("respArea",e.prod);setF("respAreaCargo",e.cargo);if(e.mail)setF("respAreaMail",e.mail)}else if(v!="__otra")setF("empresa","");empUI()}
+if(e)setF("empresa",e.empresa);else setF("empresa","");M.respAreaModo="ssoma";empUI();respAuto(true)}
+// Llena responsable, cargo y correo con el Jefe SSOMA de la empresa (por defecto) o con el de producción
+function respAuto(cambioEmp){var e=EMP.filter(function(x){return x.empresa==M.empresaSel})[0],m=M.respAreaModo||"ssoma",av="";
+if(!e&&!cambioEmp)return;if(!e||m=="manual"){setF("respArea","");setF("respAreaCargo","");setF("respAreaMail","");if(!cambioEmp&&m=="manual")$("respArea").focus();return}
+if(m=="ssoma"&&!e.ssoma&&e.prod){m=M.respAreaModo="prod";$("respAreaModo").value=m;av="Esta empresa no tiene Jefe SSOMA registrado: se usó el responsable de producción."}
+var s=m=="prod"?[e.prod,e.cargo,e.mail]:[e.ssoma,e.ssomaCargo,e.ssomaMail];setF("respArea",s[0]);setF("respAreaCargo",s[1]);setF("respAreaMail",s[2]);if(av)$("ssomaInfo").textContent=av}
 function objSel(v){if(v==="x"){setF("objetivo","");$("objetivo").focus()}else if(v!=="")setF("objetivo",OBJ[+v])}
 function cumpHTML(i){return '<div class="sub"><b>Cumplimiento</b>'+CK.map(function(c,k){return '<div class="row"><span><span class="n">'+(k+1)+'  </span>'+c+(k==7?' <input type="text" id="o'+i+'_c8_otro" style="width:200px" placeholder="Indica cuál">':'')+'</span>'+rd("o"+i+"_c"+(k+1),["SI","NO","NA"])+'</div>'}).join("")+'</div>'}
 var M={},P={},NO=1,NP=2,idb=null,tm,RID="",FID="",TK={},KT="";
@@ -234,20 +240,31 @@ return cargar(f).then(function(im){var w=im.width,h=im.height,s=Math.min(1,1280/
 function per(){var h="";for(var i=1;i<=NP;i++)h+='<div class="row"><span class="n">'+i+'</span><input type="text" id="p'+i+'" placeholder="Nombre completo" style="flex:1;min-width:200px"></div>';$("per").innerHTML=h}
 function chk(){var h="";CK.forEach(function(c,i){h+='<div class="row"><span><span class="n">'+(i+1)+'  </span>'+c+(i==7?' <input type="text" id="c8_otro" style="width:200px" placeholder="Indica cuál">':'')+'</span>'+rd("c"+(i+1),["SI","NO","NA"])+'</div>'});$("chk").innerHTML=h}
 function restore(){Object.keys(DEF).forEach(function(k){if(M[k]===undefined&&$(k))$(k).value=DEF[k]});Object.keys(M).forEach(function(k){if(k.indexOf("sig")==0)return;var e=$(k);if(e){e.value=M[k]}else{var r=document.querySelector('input[type=radio][name="'+k+'"][value="'+M[k]+'"]');if(r)r.checked=true}})}
-function upd(){for(var i=1;i<=NO;i++){var d=$("o"+i+"_cdesc"),v=M["o"+i+"_cls"];if(d){if(CL[v]){d.style.borderLeftColor=CL[v].c;d.innerHTML="<b>Clasificación "+v+"</b>"+CL[v].t}else d.innerHTML=""}plazoUI(i);var l=$("o"+i+"_lp");if(l)l.style.display=M["o"+i+"_tipo"]=="Inmediato"?"none":""}var rem=M.firmaModo=="A distancia",sa=document.querySelector('main [data-sig="sigArea"]');$("mailBox").hidden=!rem;if(sa)sa.style.display=rem?"none":""}
+function upd(){for(var i=1;i<=NO;i++){var d=$("o"+i+"_cdesc"),v=M["o"+i+"_cls"];if(d){if(CL[v]){d.style.borderLeftColor=CL[v].c;d.innerHTML="<b>Clasificación "+v+"</b>"+CL[v].t}else d.innerHTML=""}plazoUI(i);var l=$("o"+i+"_lp");if(l)l.style.display=M["o"+i+"_tipo"]=="Inmediato"?"none":""}var rem=M.firmaModo=="A distancia",sa=document.querySelector('main [data-sig="sigArea"]');if(sa)sa.style.display=rem?"none":""}
+function sigOk(u){return typeof u==="string"&&u.indexOf("data:image/")===0&&u.length>200}
+// Panel de firma: se dimensiona cuando el recuadro es visible (antes quedaba en 0 x 0 si el formulario estaba oculto por el ingreso con DNI)
+// y usa eventos táctiles en iPhone/Android y de puntero en computadora.
 function sigs(sel){document.querySelectorAll(sel||"main [data-sig]").forEach(function(d){var id=d.dataset.sig,t=d.dataset.lbl||(d.dataset.lbl=d.textContent);
-d.innerHTML=t+'<canvas id="'+id+'"></canvas><span class="bar noprint" style="margin:0"><button type="button" class="btn sm" data-a="f">Firmar</button><button type="button" class="btn sec sm" data-a="b">Borrar firma</button></span><span class="mu" data-a="m"></span>';
-var c=$(id),x=c.getContext("2d"),dr=false,lk=false,bf=d.querySelector('[data-a=f]'),mm=d.querySelector('[data-a=m]');
-c.width=c.offsetWidth*2;c.height=c.offsetHeight*2;x.scale(2,2);x.lineWidth=2;x.lineCap="round";x.strokeStyle="#17262F";
-if(M[id]){var im=new Image();im.onload=function(){x.drawImage(im,0,0,c.offsetWidth,c.offsetHeight)};im.src=M[id]}
-function lock(v){lk=v;c.style.touchAction=v?"auto":"none";c.style.borderStyle=v?"solid":"dashed";bf.textContent=v?"Firma bloqueada ✓":"Firmar";bf.disabled=v;mm.textContent=v?" Para rehacerla usa Borrar firma.":""}
-lock(!!(M[id]&&M[id+"_lock"]));
-function pt(e){var r=c.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]}
-c.onpointerdown=function(e){if(lk)return;dr=true;c.setPointerCapture(e.pointerId);var p=pt(e);x.beginPath();x.moveTo(p[0],p[1])};
-c.onpointermove=function(e){if(!dr)return;var p=pt(e);x.lineTo(p[0],p[1]);x.stroke()};
-c.onpointerup=function(){if(!dr)return;dr=false;try{M[id]=c.toDataURL("image/png")}catch(e){}save()};
-bf.onclick=function(){if(!M[id]){mm.textContent=" Dibuja tu firma antes de pulsar Firmar.";return}M[id+"_lock"]=1;lock(true);save()};
-d.querySelector('[data-a=b]').onclick=function(){x.clearRect(0,0,c.offsetWidth,c.offsetHeight);delete M[id];delete M[id+"_lock"];lock(false);save()}})}
+if(d._ro)d._ro.disconnect();if(M[id]&&!sigOk(M[id])){delete M[id];delete M[id+"_lock"]}
+d.innerHTML=t+'<canvas id="'+id+'"></canvas><span class="bar noprint" style="margin:0"><button type="button" class="btn sm" data-a="f">Confirmar firma</button><button type="button" class="btn sec sm" data-a="b">Borrar firma</button></span><span class="mu" data-a="m"></span>';
+var c=$(id),x=c.getContext("2d"),src="",lk=false,lx=0,ly=0,larg=0,cw=0,bf=d.querySelector('[data-a=f]'),mm=d.querySelector('[data-a=m]'),AY="Firme con el dedo dentro del recuadro.";
+function medir(){var w=c.clientWidth,h=c.clientHeight;if(!w||!h||w===cw||src)return;cw=w;c.width=w*2;c.height=h*2;x.setTransform(2,0,0,2,0,0);x.lineWidth=2;x.lineCap="round";x.lineJoin="round";x.strokeStyle="#17262F";
+var u=M[id];if(sigOk(u)){var im=new Image();im.onload=function(){if(M[id]===u&&!src)x.drawImage(im,0,0,c.clientWidth,c.clientHeight)};im.src=u}}
+function lock(v){lk=v;c.style.touchAction=v?"auto":"none";c.style.borderStyle=v?"solid":"dashed";bf.textContent=v?"Firma confirmada ✓":"Confirmar firma";bf.disabled=v;mm.textContent=v?"Para rehacerla usa Borrar firma.":AY}
+function ini(s,X,Y){medir();var r=c.getBoundingClientRect();src=s;lx=X-r.left-c.clientLeft;ly=Y-r.top-c.clientTop}
+function mov(X,Y){var r=c.getBoundingClientRect(),a=X-r.left-c.clientLeft,b=Y-r.top-c.clientTop;x.beginPath();x.moveTo(lx,ly);x.lineTo(a,b);x.stroke();larg+=Math.sqrt((a-lx)*(a-lx)+(b-ly)*(b-ly));lx=a;ly=b}
+function fin(){if(!src)return;src="";if(larg<15&&!M[id])return;try{var u=c.toDataURL("image/png");if(sigOk(u)){M[id]=u;mm.textContent="Firma registrada. Pulsa Confirmar firma.";save()}}catch(e){mm.textContent="No se pudo leer la firma: "+e.message}}
+c.addEventListener("touchstart",function(e){if(lk)return;e.preventDefault();var p=e.changedTouches[0];ini("t",p.clientX,p.clientY)},{passive:false});
+c.addEventListener("touchmove",function(e){if(src!=="t")return;e.preventDefault();var p=e.touches[0];mov(p.clientX,p.clientY)},{passive:false});
+c.addEventListener("touchend",function(e){if(src!=="t")return;e.preventDefault();if(!e.touches.length)fin()},{passive:false});
+c.addEventListener("touchcancel",function(){if(src==="t")fin()});
+c.onpointerdown=function(e){if(lk||src||(e.pointerType==="touch"&&"ontouchstart" in window))return;try{c.setPointerCapture(e.pointerId)}catch(_){ }ini("p",e.clientX,e.clientY)};
+c.onpointermove=function(e){if(src==="p")mov(e.clientX,e.clientY)};
+c.onpointerup=c.onpointercancel=function(){if(src==="p")fin()};
+bf.onclick=function(){if(!sigOk(M[id])){mm.textContent="Primero dibuja tu firma dentro del recuadro.";return}M[id+"_lock"]=1;lock(true);save()};
+d.querySelector('[data-a=b]').onclick=function(){x.clearRect(0,0,c.clientWidth,c.clientHeight);larg=0;delete M[id];delete M[id+"_lock"];lock(false);save()};
+lock(!!(M[id]&&M[id+"_lock"]));medir();
+if(window.ResizeObserver){d._ro=new ResizeObserver(medir);d._ro.observe(c)}else setInterval(medir,500)})}
 function build(){obs();per();restore();upd();penUI();empUI()}
 function gps(){var o=$("gpsOut");if(!navigator.geolocation){o.textContent="Este navegador no da la ubicación. Escribe las coordenadas a mano.";return}
 o.textContent="Buscando ubicación…";
@@ -478,13 +495,13 @@ $("fvMsg").textContent="Revisa el resumen de las observaciones de tu área y fir
 var h='<div class="card"><b>'+esc(M.area)+'</b><div class="mu">'+esc(M.proyecto)+' · CR '+esc(M.cr)+' · '+esc(fd(M.fecha))+' · Inspector: '+esc(M.respInsp)+'</div></div>';
 for(var i=1;i<=NO;i++){var p="o"+i+"_";if(M[p+"desc"])h+='<div class="card"><b>Observación '+i+(M[p+"cls"]?" · Clasificación "+M[p+"cls"]:"")+' · Límite '+esc(fd(lim(i))||"—")+'</b><p style="margin:6px 0">'+esc(M[p+"desc"])+'</p><div class="mu">Plan de acción: '+esc(M[p+"plan"]||"—")+'</div></div>'}
 $("fvSum").innerHTML=h;$("fvBox").hidden=false;sigs("#fv [data-sig]");
-$("fvBtn").onclick=function(){var b=this;if(!M.sigFirma){$("fvMsg").textContent="Dibuja tu firma en el recuadro.";return}if(!$("fvOk").checked){$("fvMsg").textContent="Marca la casilla de conformidad.";return}
+$("fvBtn").onclick=function(){var b=this;if(!sigOk(M.sigFirma)){$("fvMsg").textContent="Dibuja tu firma en el recuadro.";return}if(!$("fvOk").checked){$("fvMsg").textContent="Marca la casilla de conformidad.";return}
 b.disabled=true;$("fvMsg").textContent="Generando el PDF firmado…";M.sigArea=M.sigFirma;M.areaFirmaTxt="Firmado a distancia el "+new Date().toLocaleString("es-PE");
 pdf().then(b64).then(function(pb){google.script.run.withSuccessHandler(function(){$("fvBox").hidden=true;$("fvMsg").textContent="Firma registrada. Se envió el PDF firmado al inspector."}).withFailureHandler(function(e){b.disabled=false;$("fvMsg").textContent="No se pudo registrar: "+e.message}).registrarFirma(FID,KT,M.sigFirma.split(",")[1],pb)})}
 }).withFailureHandler(function(e){$("fvMsg").textContent="Error: "+e.message}).getInspeccion(id,KT)}
 function init(){$("objSel").innerHTML='<option value="">Seleccionar objetivo…</option>'+OBJ.map(function(o,i){return '<option value="'+i+'">'+o+'</option>'}).join("")+'<option value="x">Otro (escribir)</option>';build();sigs();
 $("F").addEventListener("input",function(e){var t=e.target;if(t.id)M[t.id]=t.value;if(/_(desc|causa)$/.test(t.id||""))penUI();save()});
-$("F").addEventListener("change",function(e){var t=e.target;if(t.type=="radio")M[t.name]=t.value;if(t.id=="empresaSel")empSel(t.value);if(t.id=="objSel")objSel(t.value);if(t.dataset.pen){var pi=+t.dataset.pen,pa=penSel(pi),pk=pa.indexOf(t.value);if(t.checked&&pk<0)pa.push(t.value);if(!t.checked&&pk>=0)pa.splice(pk,1);pa.sort();M["o"+pi+"_pen"]=pa.join(",");penUI()}if(t.dataset.ph){addPh(+t.dataset.ph,t.files,t.dataset.cam).then(function(){t.value=""})}upd();save()});
+$("F").addEventListener("change",function(e){var t=e.target;if(t.type=="radio")M[t.name]=t.value;if(t.id=="empresaSel")empSel(t.value);if(t.id=="respAreaModo"){M.respAreaModo=t.value;respAuto()}if(t.id=="objSel")objSel(t.value);if(t.dataset.pen){var pi=+t.dataset.pen,pa=penSel(pi),pk=pa.indexOf(t.value);if(t.checked&&pk<0)pa.push(t.value);if(!t.checked&&pk>=0)pa.splice(pk,1);pa.sort();M["o"+pi+"_pen"]=pa.join(",");penUI()}if(t.dataset.ph){addPh(+t.dataset.ph,t.files,t.dataset.cam).then(function(){t.value=""})}upd();save()});
 $("F").addEventListener("click",function(e){var ds=e.target.dataset||{};if(ds.pa){M["o"+ds.pa+"_pen"]=penSug(+ds.pa).join(",");penUI();save();return}if(ds.pclr){M["o"+ds.pclr+"_pen"]="";penUI();save();return}var r=e.target.dataset&&e.target.dataset.rm;if(r){var a=r.split("_");P[a[0]].splice(+a[1],1);ph(a[0]);save()}});
 $("addObs").onclick=function(){NO++;save();build();document.querySelectorAll("#obs .card")[NO-1].scrollIntoView({block:"center"})};
 $("addPer").onclick=function(){NP++;save();per();restore()};
