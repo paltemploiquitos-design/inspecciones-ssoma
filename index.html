@@ -253,7 +253,7 @@ var u=M[id];if(sigOk(u)){var im=new Image();im.onload=function(){if(M[id]===u&&!
 function lock(v){lk=v;c.style.touchAction=v?"auto":"none";c.style.borderStyle=v?"solid":"dashed";bf.textContent=v?"Firma confirmada ✓":"Confirmar firma";bf.disabled=v;mm.textContent=v?"Para rehacerla usa Borrar firma.":AY}
 function ini(s,X,Y){medir();var r=c.getBoundingClientRect();src=s;lx=X-r.left-c.clientLeft;ly=Y-r.top-c.clientTop}
 function mov(X,Y){var r=c.getBoundingClientRect(),a=X-r.left-c.clientLeft,b=Y-r.top-c.clientTop;x.beginPath();x.moveTo(lx,ly);x.lineTo(a,b);x.stroke();larg+=Math.sqrt((a-lx)*(a-lx)+(b-ly)*(b-ly));lx=a;ly=b}
-function fin(){if(!src)return;src="";if(larg<15&&!M[id])return;try{var u=c.toDataURL("image/png");if(sigOk(u)){M[id]=u;mm.textContent="Firma registrada. Pulsa Confirmar firma.";save()}}catch(e){mm.textContent="No se pudo leer la firma: "+e.message}}
+function fin(){if(!src)return;src="";if(larg<15&&!M[id])return;try{var u=c.toDataURL("image/png");if(sigOk(u)){M[id]=u;if(id==="sigInsp")M.sigDni=USR?USR.dni:"";mm.textContent="Firma registrada. Pulsa Confirmar firma.";save()}}catch(e){mm.textContent="No se pudo leer la firma: "+e.message}}
 c.addEventListener("touchstart",function(e){if(lk)return;e.preventDefault();var p=e.changedTouches[0];ini("t",p.clientX,p.clientY)},{passive:false});
 c.addEventListener("touchmove",function(e){if(src!=="t")return;e.preventDefault();var p=e.touches[0];mov(p.clientX,p.clientY)},{passive:false});
 c.addEventListener("touchend",function(e){if(src!=="t")return;e.preventDefault();if(!e.touches.length)fin()},{passive:false});
@@ -261,10 +261,18 @@ c.addEventListener("touchcancel",function(){if(src==="t")fin()});
 c.onpointerdown=function(e){if(lk||src||(e.pointerType==="touch"&&"ontouchstart" in window))return;try{c.setPointerCapture(e.pointerId)}catch(_){ }ini("p",e.clientX,e.clientY)};
 c.onpointermove=function(e){if(src==="p")mov(e.clientX,e.clientY)};
 c.onpointerup=c.onpointercancel=function(){if(src==="p")fin()};
-bf.onclick=function(){if(!sigOk(M[id])){mm.textContent="Primero dibuja tu firma dentro del recuadro.";return}M[id+"_lock"]=1;lock(true);save()};
-d.querySelector('[data-a=b]').onclick=function(){x.clearRect(0,0,c.clientWidth,c.clientHeight);larg=0;delete M[id];delete M[id+"_lock"];lock(false);save()};
+bf.onclick=function(){if(!sigOk(M[id])){mm.textContent="Primero dibuja tu firma dentro del recuadro.";return}M[id+"_lock"]=1;lock(true);save();if(id==="sigInsp")firmaGuardar()};
+d.querySelector('[data-a=b]').onclick=function(){x.clearRect(0,0,c.clientWidth,c.clientHeight);larg=0;delete M[id];delete M[id+"_lock"];lock(false);save();if(id==="sigInsp")firmaUI()};
 lock(!!(M[id]&&M[id+"_lock"]));medir();
-if(window.ResizeObserver){d._ro=new ResizeObserver(medir);d._ro.observe(c)}else setInterval(medir,500)})}
+if(window.ResizeObserver){d._ro=new ResizeObserver(medir);d._ro.observe(c)}else setInterval(medir,500)});firmaUI()}
+// Firma del inspector: se recuerda SOLO en este dispositivo (memoria del navegador), por DNI. No se envía como dato aparte al servidor.
+function firmaUI(){var d=document.querySelector('main [data-sig="sigInsp"]');if(!d)return;var z=d.querySelector("[data-fg]");if(!z){z=document.createElement("span");z.className="bar noprint";z.style.margin="0";z.setAttribute("data-fg","1");d.appendChild(z)}
+z.innerHTML="";if(!USR||!idb)return;var dni=USR.dni;kv(0,"firma_"+dni).then(function(u){if(!USR||USR.dni!==dni||!sigOk(u))return;z.innerHTML="";
+var bt=function(t,c,f){var b=document.createElement("button");b.type="button";b.className="btn sm"+c;b.textContent=t;b.onclick=f;z.appendChild(b)};
+if(!M.sigInsp)bt("Usar mi firma guardada","",function(){M.sigInsp=u;M.sigInsp_lock=1;M.sigDni=dni;save();sigs('main [data-sig="sigInsp"]')});
+bt("Olvidar firma guardada"," sec",function(){kv(1,"firma_"+dni,"").then(firmaUI)})})}
+function firmaGuardar(){if(USR&&idb&&sigOk(M.sigInsp))kv(1,"firma_"+USR.dni,M.sigInsp).then(firmaUI)}
+function firmaQuitar(){delete M.sigInsp;delete M.sigInsp_lock;delete M.sigDni;save();sigs('main [data-sig="sigInsp"]')}
 function build(){obs();per();restore();upd();penUI();empUI()}
 function gps(){var o=$("gpsOut");if(!navigator.geolocation){o.textContent="Este navegador no da la ubicación. Escribe las coordenadas a mano.";return}
 o.textContent="Buscando ubicación…";
@@ -384,11 +392,12 @@ function aplicarUsuario_(){
   M.respInsp=USR.nombre; try{save()}catch(e){}
   el.value=USR.nombre; el.readOnly=true; el.style.background="#f1f5f9";
   if(USR.correo&&(M.mailDni!==USR.dni||!M.respInspMail)){setF("respInspMail",USR.correo);M.mailDni=USR.dni;try{save()}catch(e){}}
+  if(M.sigInsp&&M.sigDni&&M.sigDni!==USR.dni)firmaQuitar();else firmaUI(); // la firma de una persona nunca pasa a otra
 }
 function salirDni(){
   USR=null;try{sessionStorage.removeItem("inspDni")}catch(e){}
   $("main").classList.add("bloq");$("accesoDni").style.display="";$("dniAcceso").value="";
-  var el=$("respInsp"); if(el){el.readOnly=false;el.value="";el.style.background=""} M.respInsp="";setF("respInspMail","");delete M.mailDni; try{save()}catch(e){}
+  var el=$("respInsp"); if(el){el.readOnly=false;el.value="";el.style.background=""} M.respInsp="";setF("respInspMail","");delete M.mailDni;firmaQuitar(); try{save()}catch(e){}
 }
 function reset(){setTimeout(aplicarUsuario_,0);M={};P={};NO=1;NP=2;RID="";TK={};save();document.querySelectorAll("main [data-sig] canvas").forEach(function(c){c.getContext("2d").clearRect(0,0,c.width,c.height)});build();sigs()}
 function numeros(){var idx=[];for(var i=1;i<=NO;i++)if(M["o"+i+"_desc"])idx.push(i);TK={};
